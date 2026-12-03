@@ -1,0 +1,12 @@
+# Never commit data or results
+output/
+*.csv
+*.rds
+*.RData
+.Rhistory
+.Rproj.user/
+# Confidential insurance data and scripts: never on GitHub
+*assurance*
+*insurance*
+*PRIVE*
+*prive*
