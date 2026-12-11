@@ -17,10 +17,10 @@ attr_gen <- list(
   normal      = function(n) rnorm(n),
   uniform     = function(n) runif(n),
   student_t5  = function(n) rt(n, df = 5),
-  gamma       = function(n) rgamma(n, shape = 4),  # skewness 1, as in Tables S8-S10
+  gamma       = function(n) rgamma(n, shape = 4),  # skewness 1, as in Tables S9-S11
   exponential = function(n) rexp(n)
 )
-attributes_to_run <- "normal"  # names(attr_gen) runs all distributions (Tables S8-S10).
+attributes_to_run <- "normal"  # names(attr_gen) runs all distributions (Tables S9-S11).
 seed <- 20261124
 
 as01 <- function(A) { A <- drop0(as(A, "generalMatrix")); A@x <- rep(1, length(A@x)); A }

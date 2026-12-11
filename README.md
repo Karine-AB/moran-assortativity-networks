@@ -13,9 +13,9 @@ null means and variances of their normalized numerators, normal p-values and per
 |---|---|
 | `network_tests_functions.R` | Functions used by the other scripts. Not run on its own. |
 | `public_network_elect80.R` | US counties and the 1980 presidential election: Table 2 (US counties rows), Table S6 (US counties row), Figure S5. |
-| `qq_elect80.R` | Simulated N(0,1) versus permuted observed attribute for the US counties network: Table S7 (US counties rows), Figure S9. |
-| `figure_network_elect80.R` | Map of the US counties network colored by turnout (figure of Section 5.3.2). |
-| `simulation_study.R` | Simulated networks: structural indicators and null rejection rates (Tables S1-S5, Table 1, Figures S1-S3); non-Gaussian attributes (Tables S8-S10). |
+| `qq_elect80.R` | Permutation check of the normal approximation for the US counties network: Tables S7 and S8 (US counties rows), Figure S7. |
+| `figure_network_elect80.R` | US counties network colored by turnout (Figure 7 of the article). |
+| `simulation_study.R` | Simulated networks: structural indicators and null rejection rates (Tables S1-S5, Table 1, Figures S1-S3); non-Gaussian attributes (Tables S9-S11). |
 | `apply_to_your_data.R` | Tests from an edge list and a node attribute. |
 
 The scripts run independently. Each loads `network_tests_functions.R`.
@@ -36,8 +36,8 @@ Put the files in one folder and set it as the working directory:
 `simulation_study.R` write their results to `./output`; `apply_to_your_data.R` prints them to the console.
 
 ```r
-source("public_network_elect80.R")   # 100,000 permutations
-source("qq_elect80.R")                # 100,000 Gaussian draws and 100,000 permutations
+source("public_network_elect80.R")   # 10,000 permutations
+source("qq_elect80.R")                # 10,000 permutations
 source("figure_network_elect80.R")
 source("simulation_study.R")         # set n_rep <- 500 for a quick test
 source("apply_to_your_data.R")       # set demo <- TRUE to run without input files
