@@ -1,10 +1,13 @@
-# Never commit data or results
+# Never commit results
 output/
-*.csv
 *.rds
-*.RData
 .Rhistory
 .Rproj.user/
+# Simulated networks and saved simulation output used in the article (public)
+*.csv
+!data/**/*.csv
+*.RData
+!data/*.RData
 # Confidential insurance data and scripts: never on GitHub
 *assurance*
 *insurance*

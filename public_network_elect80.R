@@ -1,7 +1,7 @@
 # Network tests for the 1980 US presidential election data.
 # Reads the spData data of Pace and Barry (1997) and the queen contiguity neighbors.
 # Writes CSV tables and the attribute plot (Figure S5) to output/; prints the US counties rows of
-# Table 2 (article) and Table S6. Tables S7-S8 and Figure S7 are produced by qq_elect80.R.
+# Table 2 (article) and Table S6. The US counties row of Table S7 is printed by qq_elect80.R.
 
 if (!file.exists("network_tests_functions.R"))
   stop("network_tests_functions.R not found in the working directory.")
@@ -29,7 +29,7 @@ stopifnot(abs(ind["lambda_star"] - ind["lambda_star_dense"]) < 1e-3,
 # Spectral diagnostic computed without the attribute.
 cat("lambda* =", round(ind["lambda_star"], 3), " alpha* =", round(ind["alpha_star"], 3), "\n")
 # For comparison: smallest value for the simulated networks (Tables S1-S3) is 0.198;
-# Chesapeake lambda* = alpha* = 0.44; Karate 0.50 and 0.48 (Table S12).
+# Chesapeake lambda* = alpha* = 0.44; Karate 0.50 and 0.48 (Table S11).
 
 # pc_turnout: votes cast / population over age 19.
 y <- elect80$pc_turnout

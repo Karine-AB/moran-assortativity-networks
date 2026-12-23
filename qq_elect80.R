@@ -1,7 +1,8 @@
 # US counties network (1980 election, public data in spData): null distribution of the
 # standardized statistics r_n* and I_n* under 10,000 permutations of the observed turnout,
-# the network being held fixed. Output: output/elect80_qq_permuted.png (Figure S7), the
-# US counties rows of Tables S7 (descriptive statistics) and S8 (rejection frequencies).
+# the network being held fixed. Prints the US counties row of Table S7 (descriptive
+# statistics). The permutation Q-Q plot (output/elect80_qq_permuted.png) and rejection
+# frequencies are an optional check, not included in the revised Supplementary Material.
 # Requires network_tests_functions.R in the working directory.
 
 if (!file.exists("network_tests_functions.R"))
@@ -32,7 +33,7 @@ cat(sprintf("Turnout: mean %.3f, standard deviation %.3f\n", mean(y), sd(y)))
 
 pt <- permutation_test(A, y, ind, M = B, seed = 20261210)
 print(rbind(mean = colMeans(pt$z_perm), sd = apply(pt$z_perm, 2, sd)), digits = 4)
-cat(sprintf("S8 : US counties & %s & %s \\\\\n", paste(freq(pt$z_perm[, "I_n"]), collapse = " & "),
+cat(sprintf("Optional permutation rejection rates: US counties & %s & %s \\\\\n", paste(freq(pt$z_perm[, "I_n"]), collapse = " & "),
             paste(freq(pt$z_perm[, "r_n"]), collapse = " & ")))
 cat("Permutation p-values (I_n, r_n):", pt$results["p_permutation_I"], pt$results["p_permutation_r"], "\n")
 

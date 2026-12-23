@@ -1,102 +1,85 @@
-# Null rejection rates for three network families and several attribute laws.
-# Loads network_tests_functions.R and igraph; no input data files.
-# Writes CSV tables and normal Q-Q plots to output/.
+# Section 5.2: structural indicators (Tables S1-S3), empirical rejection probabilities
+# (Table 1 and Tables S4-S5) and normal Q-Q plots (Figures S1-S3).
+# The networks and the 10,000 standardized statistics used in the article are read
+# from data/simulation_*_results.RData (objects adj_matrices, Zr_list and Zi_list).
+# With rerun <- TRUE, new Gaussian attributes are drawn instead; the rejection
+# probabilities then differ from the article only by Monte Carlo error.
+# Outputs: output/tables_S1_S3_indicators.csv, output/table1_S4_S5_rejection.csv,
+#          output/qqplot_*.png
 
 if (!file.exists("network_tests_functions.R"))
   stop("network_tests_functions.R not found in the working directory.")
 source("network_tests_functions.R")
-suppressPackageStartupMessages(library(igraph))
 dir.create("output", showWarnings = FALSE)
 
-sizes      <- c(25, 50, 75, 100)
-n_rep      <- 10000
-alphas     <- c(0.01, 0.05)
-families   <- c("ER", "bounded", "dense")
-# The statistics are invariant to location and scale.
-attr_gen <- list(
-  normal      = function(n) rnorm(n),
-  uniform     = function(n) runif(n),
-  student_t5  = function(n) rt(n, df = 5),
-  gamma       = function(n) rgamma(n, shape = 4),  # skewness 1, as in Tables S9-S11
-  exponential = function(n) rexp(n)
-)
-attributes_to_run <- "normal"  # names(attr_gen) runs all distributions (Tables S9-S11).
-seed <- 20261124
+rerun <- FALSE
+n_rep <- 10000
+set.seed(20261223)
 
-as01 <- function(A) { A <- drop0(as(A, "generalMatrix")); A@x <- rep(1, length(A@x)); A }
+files <- c(ER      = "simulation_ER_results.RData",
+           bounded = "simulation_bounded_results.RData",
+           dense   = "simulation_dense_results.RData")
+load_family <- function(file) { env <- new.env(); load(file.path("data", file), envir = env); env }
 
-erdos_gallai <- function(d) {
-  d <- sort(d, decreasing = TRUE); n <- length(d)
-  if (sum(d) %% 2 == 1) return(FALSE)
-  for (k in seq_len(n)) {
-    if (sum(d[1:k]) > k * (k - 1) + sum(pmin(d[-(1:k)], k))) return(FALSE)
-  }
-  TRUE
+# Rounding to three decimals, halves rounded up (as in the tables).
+fmt3 <- function(p) setNames(sprintf("%.3f", floor(1000 * p + 0.5 + 1e-9) / 1000), names(p))
+
+# r_n* and I_n* for each row of Y (n_rep x n), standardized with Theorem 4.1.
+standardized_stats <- function(A, ind, Y) {
+  n <- nrow(A); d <- rowSums(A); two_m <- sum(d)
+  Z  <- Y - rowMeans(Y)
+  I  <- (n / two_m) * rowSums((Z %*% A) * Z) / rowSums(Z^2)
+  Zd <- Y - as.vector(Y %*% d) / two_m
+  r  <- rowSums((Zd %*% A) * Zd) / as.vector(Zd^2 %*% d)
+  list(r = (r - ind[["mu_r"]]) / ind[["sd_r"]], I = (I - ind[["mu_I"]]) / ind[["sd_I"]])
 }
 
-# Degrees are drawn uniformly over the specified range.
-# graph_from_degrees() is the sampler for the bounded and dense networks;
-# method "vl" returns connected graphs.
-graph_from_degrees <- function(d) sample_degseq(d, method = "vl")
+z01 <- qnorm(0.99); z05 <- qnorm(0.95)
+rates <- function(r, I) c(r_L01 = mean(r < -z01), r_U01 = mean(r > z01),
+                          r_L05 = mean(r < -z05), r_U05 = mean(r > z05),
+                          I_L01 = mean(I < -z01), I_U01 = mean(I > z01),
+                          I_L05 = mean(I < -z05), I_U05 = mean(I > z05))
 
-generate_network <- function(family, n) {
-  if (family == "ER") {
-    repeat {
-      A <- as01(as_adjacency_matrix(sample_gnp(n, 0.4), sparse = TRUE))
-      if (all(rowSums(A) > 0)) return(A)
+ind_tab <- NULL; rej_tab <- NULL; z_all <- list()
+for (fam in names(files)) {
+  env <- load_family(files[[fam]])
+  z_all[[fam]] <- list()
+  for (key in names(env$adj_matrices)) {
+    A <- env$adj_matrices[[key]]
+    ind <- structural_indicators(A)
+    ind_tab <- rbind(ind_tab, data.frame(
+      network = fam, n = nrow(A),
+      d_bar = sprintf("%.3f", ind[["d_bar"]]), CV = sprintf("%.3f", ind[["CV"]]),
+      I_nd = sprintf("%.3f", ind[["I_nd"]]),
+      lambda_star = sprintf("%.3f", ind[["lambda_star_dense"]]),
+      alpha_star = sprintf("%.3f", ind[["alpha_star_dense"]]),
+      mu_over_sigma_r = sprintf("%.3f", ind[["mu_over_sigma_r"]]),
+      mu_over_sigma_I = sprintf("%.3f", ind[["mu_over_sigma_I"]]),
+      n_sigma_r = sprintf("%.2f", ind[["n_sigma_r"]]),
+      n_sigma_I = sprintf("%.2f", ind[["n_sigma_I"]])))
+    if (rerun) {
+      z <- standardized_stats(A, ind, matrix(rnorm(n_rep * nrow(A)), n_rep, nrow(A)))
+    } else {
+      z <- list(r = env$Zr_list[[key]], I = env$Zi_list[[key]])
     }
+    z_all[[fam]][[key]] <- z
+    p <- rates(z$r, z$I)
+    rej_tab <- rbind(rej_tab, data.frame(network = fam, n = nrow(A), t(fmt3(p))))
   }
-  range <- switch(family, bounded = c(2, 20), dense = c(5, n - 5))
-  repeat {
-    d <- sample(range[1]:range[2], n, replace = TRUE)
-    if (erdos_gallai(d)) break
-  }
-  as01(as_adjacency_matrix(graph_from_degrees(d), sparse = TRUE))
 }
+write.csv(ind_tab, "output/tables_S1_S3_indicators.csv", row.names = FALSE)
+write.csv(rej_tab, "output/table1_S4_S5_rejection.csv", row.names = FALSE)
+print(ind_tab); print(rej_tab)
 
-simulate_null <- function(A, ind, gen, n_rep, block = 500) {
-  n <- nrow(A); d <- as.numeric(rowSums(A)); two_m <- sum(d)
-  z <- matrix(NA_real_, n_rep, 2, dimnames = list(NULL, c("I_n", "r_n"))); done <- 0
-  while (done < n_rep) {
-    b  <- min(block, n_rep - done)
-    Y  <- vapply(seq_len(b), function(k) gen(n), numeric(n))
-    Yc <- sweep(Y, 2, colMeans(Y))
-    Ip <- n * colSums(Yc * as.matrix(A %*% Yc)) / (two_m * colSums(Yc^2))
-    Yd <- sweep(Y, 2, colSums(d * Y) / two_m)
-    rp <- colSums(Yd * as.matrix(A %*% Yd)) / colSums(d * Yd^2)
-    z[done + seq_len(b), "I_n"] <- (Ip - ind["mu_I"]) / ind["sd_I"]
-    z[done + seq_len(b), "r_n"] <- (rp - ind["mu_r"]) / ind["sd_r"]
-    done <- done + b
+# Figures S1-S3: normal Q-Q plots of r_n* and I_n*, one panel per n.
+for (fam in names(z_all)) for (stat in c("r", "I")) {
+  png(sprintf("output/qqplot_%sn_%s.png", stat, fam), width = 1600, height = 450, res = 150)
+  par(mfrow = c(1, 4), mar = c(4, 4, 2.5, 1))
+  for (key in names(z_all[[fam]])) {
+    z <- z_all[[fam]][[key]][[stat]]
+    qqnorm(z, main = sprintf("%s, n = %s", fam, sub("n_", "", key)), pch = 20, cex = 0.4,
+           xlab = "Quantiles of N(0,1)", ylab = paste0(stat, "_n*"))
+    abline(0, 1, col = "red")
   }
-  z
+  dev.off()
 }
-
-set.seed(seed)
-levels_all <- list(); indicators_all <- list()
-for (fam in families) for (n in sizes) {
-  A   <- generate_network(fam, n)
-  ind <- structural_indicators(A)
-  indicators_all[[paste(fam, n)]] <- data.frame(family = fam, t(ind))
-  for (att in attributes_to_run) {
-    z  <- simulate_null(A, ind, attr_gen[[att]], n_rep)
-    lv <- empirical_levels(z, alphas)
-    levels_all[[paste(fam, n, att)]] <- data.frame(family = fam, n = n, attribute = att, lv)
-    if (n == max(sizes) && att == "normal") {
-      png(sprintf("output/qq_%s_n%d.png", fam, n), 900, 450, res = 110); par(mfrow = c(1, 2))
-      for (s in colnames(z)) { qqnorm(z[, s], main = sprintf("%s, %s (n = %d)", fam, s, n)); abline(0, 1, col = 2) }
-      dev.off()
-    }
-  }
-  message(fam, " n = ", n, " done")
-}
-levels_df     <- do.call(rbind, levels_all)
-indicators_df <- do.call(rbind, indicators_all)
-write.csv(levels_df, "output/rejection_probabilities.csv", row.names = FALSE)
-write.csv(indicators_df, "output/structural_indicators.csv", row.names = FALSE)
-
-# Wide table: one row per family, attribute and n; columns by statistic, alpha and tail.
-wide <- reshape(transform(levels_df, key = paste(statistic, alpha, tail, sep = "_"),
-                          rate = round(rate, 4))[, c("family", "attribute", "n", "key", "rate")],
-                idvar = c("family", "attribute", "n"), timevar = "key", direction = "wide")
-write.csv(wide, "output/rejection_probabilities_wide.csv", row.names = FALSE)
-print(wide, row.names = FALSE)
